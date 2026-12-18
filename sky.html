@@ -1,0 +1,1388 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>sky</title>
+<meta name="application-name" content="sky" />
+<meta name="apple-mobile-web-app-title" content="sky" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#f3efe9; --panel:#fffdf9; --panel2:#ece5da; --ink:#241a12; --muted:#7a6a5c;
+    --line:#ddd2c2; --ember:#e85a24; --ember2:#f59e0b; --ember-ink:#fff7ed;
+    --mine:#2b2119; --mine-ink:#fdf6ec; --theirs:#ffffff; --theirs-ink:#241a12;
+    --ok:#2e9e5b; --warn:#c27803; --bad:#c93a2e; --shadow:0 10px 30px rgba(60,35,10,.12);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#14100d; --panel:#1e1813; --panel2:#2a211a; --ink:#f3e9dc; --muted:#a8937f;
+      --line:#3a2d22; --ember:#ff6b35; --ember2:#ffb020; --ember-ink:#1d0f06;
+      --mine:#ff6b35; --mine-ink:#fff7ed; --theirs:#2a211a; --theirs-ink:#f3e9dc;
+      --ok:#4ade80; --warn:#fbbf24; --bad:#f87171; --shadow:0 10px 30px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+    font-size:16px; line-height:1.55;
+  }
+  button{font:inherit; cursor:pointer; min-height:2.75rem}
+  input,textarea{font:inherit; color:inherit}
+  .screen{display:none; min-height:100dvh; flex-direction:column}
+  .screen.active{display:flex}
+
+  /* ---------- home ---------- */
+  .home-wrap{flex:1;display:grid;place-items:center;padding:1.25rem;
+    padding-bottom:calc(1.25rem + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
+  .code-input{width:min(320px,84vw);min-height:3.5rem;padding:.8rem 1rem;
+    border:1.5px solid var(--line);border-radius:16px;background:var(--panel);
+    box-shadow:var(--shadow);outline:none;text-align:center;
+    font-size:1.15rem;font-weight:700;letter-spacing:.08em}
+  .code-input:focus{border-color:var(--ember)}
+  .code-input.checking{opacity:.55}
+  .code-input::placeholder{color:var(--muted);font-weight:400;letter-spacing:0}
+  .shake{animation:shake .35s}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+  /* ---------- chat ---------- */
+  #chatScreen{height:100dvh;min-height:0}
+  .chat-head{flex:none;display:flex;align-items:center;gap:.7rem;padding:.7rem 1rem;
+    background:var(--panel);border-bottom:1px solid var(--line)}
+  .peer-info{flex:1;min-width:0}
+  .peer-name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .peer-status{font-size:.76rem;color:var(--muted);display:flex;align-items:center;gap:.4rem;white-space:nowrap;overflow:hidden}
+  .peer-status span:last-child{overflow:hidden;text-overflow:ellipsis}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--warn);flex:none}
+  .dot.on{background:var(--ok)} .dot.off{background:var(--bad)}
+  .leave-btn{flex:none;border:1px solid var(--line);background:var(--panel2);color:var(--ink);
+    border-radius:999px;padding:.35rem .9rem;font-weight:700;font-size:.88rem;min-height:2.5rem}
+  .invite-banner{flex:none;margin:.7rem 1rem 0;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;padding:.6rem .8rem;box-shadow:var(--shadow);text-align:center;font-size:.85rem}
+  .invite-banner[hidden]{display:none}
+  .invite-banner p{margin:.25rem 0 0;color:var(--muted);font-size:.76rem;line-height:1.45}
+  .messages{flex:1;overflow-y:auto;padding:.7rem 1rem;display:flex;flex-direction:column;gap:.3rem;overscroll-behavior:contain}
+  .sysline{align-self:center;max-width:88%;color:var(--muted);font-size:.72rem;line-height:1.45;background:var(--panel2);
+    border-radius:999px;padding:.18rem .65rem;text-align:center;transition:opacity .4s}
+  .sysline.fading{opacity:0}
+  .msg{max-width:min(82%,520px);display:flex;flex-direction:column}
+  .msg.mine{align-self:flex-end;align-items:flex-end}
+  .msg.theirs{align-self:flex-start;align-items:flex-start}
+  .bubble{border-radius:18px;padding:.38rem .85rem;line-height:1.4;word-break:break-word;white-space:pre-wrap;position:relative;overflow:hidden}
+  .mine .bubble{background:var(--mine);color:var(--mine-ink);border-bottom-right-radius:6px}
+  .theirs .bubble{background:var(--theirs);color:var(--theirs-ink);border:1px solid var(--line);border-bottom-left-radius:6px}
+  .bubble a{color:inherit;text-decoration:underline;text-underline-offset:2px;word-break:break-all}
+  .bubble.photo-bubble{padding:.3rem}
+  .bubble img.photo{display:block;max-width:min(190px,52vw);max-height:240px;width:auto;height:auto;
+    border-radius:12px;cursor:pointer}
+  .bubble.sealed{cursor:pointer;text-align:left;width:100%;min-height:2.6rem;display:flex;align-items:center;gap:.6rem;
+    background:var(--panel2);color:var(--muted);font-weight:700;font-size:.94rem;border:1px solid var(--line);font-family:inherit}
+  .bubble.sealed svg{width:20px;height:20px;fill:var(--ember);flex:none}
+  .bubble.sealed small{display:block;font-weight:400;font-size:.8rem}
+  .bubble-row{display:flex;align-items:flex-end;gap:.4rem;max-width:100%}
+  .bubble-row .bubble{min-width:0}
+  .countdown{flex:none;font-size:.7rem;line-height:1;color:var(--muted);
+    font-variant-numeric:tabular-nums;padding-bottom:.32rem;white-space:nowrap}
+  .countdown[hidden]{display:none}
+  .msg.burning .countdown{opacity:0}
+  .meta{font-size:.76rem;color:var(--muted);margin-top:.12rem;display:flex;align-items:center;gap:.35rem;text-align:right}
+  .msg.burning .bubble{animation:burn .65s forwards}
+  @keyframes burn{
+    0%{filter:blur(0);opacity:1;transform:translateY(0) scale(1)}
+    40%{filter:blur(3px) brightness(1.6);box-shadow:0 0 24px rgba(255,107,53,.75)}
+    100%{filter:blur(14px);opacity:0;transform:translateY(-14px) scale(.94)}
+  }
+  .ash{align-self:center;color:var(--muted);font-size:.8rem;opacity:.85;transition:opacity 1.2s}
+  .ash.fading{opacity:0}
+  body.blurred .bubble .txt{filter:blur(9px)}
+  body.blurred .bubble img.photo{filter:blur(18px)}
+  .typing{flex:none;padding:0 1.2rem .35rem;color:var(--muted);font-size:.85rem;min-height:1.4rem}
+  .typing[hidden]{display:none}
+  .composer{flex:none;background:var(--panel);border-top:1px solid var(--line);
+    padding:.6rem .8rem calc(.6rem + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
+  .ttl-row{display:flex;align-items:center;gap:.35rem;margin-bottom:.4rem;flex-wrap:wrap}
+  .ttl-row .ttl-label{font-size:.72rem;color:var(--muted);font-weight:700;margin-right:.1rem}
+  .ttl-chip{border:1px solid var(--line);background:var(--bg);color:var(--muted);border-radius:999px;
+    padding:.14rem .55rem;font-size:.72rem;font-weight:700;min-height:1.7rem}
+  .ttl-chip.sel{background:var(--ember);border-color:var(--ember);color:#fff7ed}
+  .clear-btn{margin-left:auto;border:1px solid var(--line);background:transparent;color:var(--bad);
+    border-radius:999px;padding:.14rem .55rem;font-size:.72rem;font-weight:700;min-height:1.7rem}
+  .clear-btn.armed{background:var(--bad);border-color:var(--bad);color:#fff}
+  .photo-preview{display:flex;align-items:center;gap:.55rem;margin-bottom:.5rem;background:var(--bg);
+    border:1px solid var(--line);border-radius:12px;padding:.35rem .5rem}
+  .photo-preview[hidden]{display:none}
+  .photo-preview img{width:38px;height:38px;object-fit:cover;border-radius:8px;flex:none}
+  .photo-preview .photo-info{flex:1;min-width:0;font-size:.86rem;color:var(--muted)}
+  .photo-preview .photo-remove{flex:none;border:1px solid var(--line);background:var(--panel2);color:var(--ink);
+    border-radius:999px;padding:.3rem .8rem;font-weight:700;font-size:.85rem;min-height:2.25rem}
+  .composer-row{display:flex;gap:.55rem;align-items:flex-end}
+  .composer textarea{flex:1;min-width:0;resize:none;border:1.5px solid var(--line);border-radius:18px;
+    background:var(--bg);padding:.7rem .95rem;max-height:120px;outline:none;line-height:1.45}
+  .composer textarea:focus{border-color:var(--ember)}
+  .photo-btn{flex:none;width:3rem;height:3rem;border-radius:50%;border:1px solid var(--line);
+    background:var(--panel2);display:grid;place-items:center}
+  .photo-btn svg{width:21px;height:21px;fill:var(--muted)}
+  .photo-btn[disabled]{opacity:.45}
+  .send-btn{flex:none;width:3rem;height:3rem;border-radius:50%;border:none;display:grid;place-items:center;
+    background:linear-gradient(135deg,var(--ember),var(--ember2));color:#fff7ed}
+  .send-btn svg{width:21px;height:21px;fill:#fff7ed}
+  .send-btn[disabled]{opacity:.45}
+  .photo-overlay{position:fixed;inset:0;background:rgba(10,6,3,.92);z-index:60;display:grid;place-items:center;
+    padding:1.2rem;cursor:pointer}
+  .photo-overlay[hidden]{display:none}
+  .photo-overlay img{max-width:100%;max-height:100%;border-radius:12px}
+  body.blurred .photo-overlay img{filter:blur(24px)}
+  .toast{position:fixed;left:50%;top:calc(4.6rem + env(safe-area-inset-top,0px));
+    transform:translateX(-50%) translateY(-12px);background:var(--ink);color:var(--bg);
+    padding:.55rem 1.1rem;border-radius:999px;font-size:.9rem;font-weight:700;opacity:0;pointer-events:none;
+    transition:opacity .25s,transform .25s;z-index:70;max-width:90vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  @media (prefers-reduced-motion: reduce){
+    .msg.burning .bubble{animation-duration:.01s}
+    .shake{animation:none}
+    .sysline{transition:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= home ================= -->
+<section id="homeScreen" class="screen active">
+  <div class="home-wrap">
+    <!-- 包成表單：iPhone 鍵盤的「前往」鍵才會可靠送出（單一輸入框時常沒反應） -->
+    <form id="codeForm" autocomplete="off">
+      <input id="codeInput" class="code-input" type="text" maxlength="32" aria-label="輸入代碼" enterkeyhint="go" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" autofocus />
+    </form>
+  </div>
+</section>
+
+<!-- ================= chat ================= -->
+<section id="chatScreen" class="screen">
+  <header class="chat-head">
+    <div class="peer-info">
+      <div id="peerName" class="peer-name">等待對方加入</div>
+      <div class="peer-status"><span id="statusDot" class="dot"></span><span id="statusText">連線中…</span></div>
+    </div>
+    <button id="leaveBtn" class="leave-btn" type="button">離開</button>
+  </header>
+
+  <div id="inviteBanner" class="invite-banner" hidden>
+    <div><strong>等待對方加入</strong></div>
+    <p>可先留言，未讀保留 6 小時。</p>
+  </div>
+
+  <div id="messages" class="messages" aria-live="polite"></div>
+  <div id="typingLine" class="typing" hidden>對方輸入中…</div>
+
+  <div class="composer">
+    <div class="ttl-row" role="group" aria-label="限時">
+      <span class="ttl-label">限時</span>
+      <button class="ttl-chip sel" type="button" data-ttl="60">1 分鐘</button>
+      <button class="ttl-chip" type="button" data-ttl="300">5 分鐘</button>
+      <button id="clearBtn" class="clear-btn" type="button">清除所有留言</button>
+    </div>
+    <div id="photoPreview" class="photo-preview" hidden>
+      <img id="photoThumb" alt="待傳送的照片" />
+      <div id="photoInfo" class="photo-info"></div>
+      <button id="photoRemove" class="photo-remove" type="button">移除</button>
+    </div>
+    <div class="composer-row">
+      <button id="photoBtn" class="photo-btn" type="button" aria-label="傳照片">
+        <svg viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+      </button>
+      <input id="photoInput" type="file" accept="image/*" hidden />
+      <textarea id="composerInput" rows="1" placeholder="先留言，保留 6 小時" disabled></textarea>
+      <button id="sendBtn" class="send-btn" type="button" aria-label="送出" disabled>
+        <svg viewBox="0 0 24 24"><path d="M3.4 20.4 21.8 12 3.4 3.6l-.01 6.53L14 12 3.39 13.87z"/></svg>
+      </button>
+    </div>
+  </div>
+</section>
+
+<div id="photoOverlay" class="photo-overlay" hidden><img id="photoOverlayImg" alt="照片" /></div>
+<div id="toast" class="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+(function(){
+"use strict";
+/* 舊版 iOS Safari 相容：缺這些會讓整段程式中斷、輸入代碼完全沒反應 */
+if(!String.prototype.padStart){
+  String.prototype.padStart=function(len,pad){
+    var s=String(this); pad=String(pad||" ");
+    while(s.length<len) s=pad+s;
+    return s.slice(-Math.max(len,s.length));
+  };
+}
+if(window.NodeList && !NodeList.prototype.forEach){
+  NodeList.prototype.forEach=Array.prototype.forEach;
+}
+var $ = function(id){ return document.getElementById(id); };
+/* 多個公開中繼站同時連：留言以加密密文保留在中繼站（retained），
+   留言完離開也還在；閱讀焚毀／清除／未讀滿 6 小時就刪除。
+   mqtt-dashboard 已實測支援保留訊息與到期自動刪除；EMQX 不支援保留，只當即時備援。 */
+/* 兩邊必須連到同一個中繼站才看得到彼此，所以同時連多個、含 443 埠的，
+   避免某一邊的網路擋住非標準埠時完全連不上。 */
+var BROKERS = [
+  "wss://mqtt-dashboard.com:8884/mqtt",
+  "wss://broker.emqx.io:8084/mqtt",
+  "wss://mqtt.eclipseprojects.io:443/mqtt",
+  "wss://broker.hivemq.com:8884/mqtt",
+  "wss://test.mosquitto.org:8081/mqtt",
+  "wss://broker-cn.emqx.io:8084/mqtt"
+];
+var KEEP_MS = 6 * 60 * 60 * 1000;      // 未讀保留 6 小時
+var MAX_PHOTO_DATAURL = 280000;         // 壓縮後照片上限（字元數）
+/* 只有一組代碼能進：檔案裡不放明文，只放代碼經 PBKDF2（加鹽）
+   推導出的驗證值。輸入的代碼驗證吻合才進聊天室，輸錯留在首頁。
+   迭代次數刻意不高：輸入到一半的自動檢查也會驗證，次數太高時
+   iPhone 上會排隊卡住好幾秒，看起來像輸入正確代碼也進不去。
+   房間與加密金鑰仍由代碼本身推導。 */
+var CODE_SALT = "7f3a9c1e5b8d2046a1f0c3e597b2d846";
+var CODE_CHECK = "4aa8ce457b1e063074e9a15497e44c925a2255aa1478876cba210235b4672bdd";
+var PBKDF2_ITERS = 20000;
+
+function randBytes(n){
+  var a=new Uint8Array(n);
+  if(window.crypto && crypto.getRandomValues){ crypto.getRandomValues(a); return a; }
+  for(var i=0;i<n;i++) a[i]=Math.floor(Math.random()*256);
+  return a;
+}
+function randId(){ var a=randBytes(9);
+  return Array.prototype.map.call(a,function(b){return b.toString(16).padStart(2,"0")}).join(""); }
+/* 裝置身分：同一台裝置重新進來能認得自己留的訊息。只存一組隨機代號，不存訊息。 */
+function deviceId(){
+  try{
+    var v = window.localStorage.getItem("burn-chat-device-v1");
+    if(v && /^[a-f0-9]{12,}$/.test(v)) return v;
+    v = randId();
+    window.localStorage.setItem("burn-chat-device-v1", v);
+    return v;
+  }catch(e){ return randId(); }
+}
+
+var state = {
+  clients:[], session:0, everOnline:false,
+  topicBase:null, liveTopic:null, mailPrefix:null, key:null, code:"",
+  myId:deviceId(), peerId:null, peerOnline:false, peerAway:false, peers:{},
+  peerLastSeen:0, peerEverOnline:false, ttl:60,
+  clearedBefore:0, clearArmed:false, clearArmTimer:null,
+  pendingPhoto:null, overlayId:null,
+  pingTimer:null, watchTimer:null, typingTimer:null,
+  enteredAt:0, offlineSince:0, offlineWarned:false,
+  lastTypingSent:0, lastAwaySent:0, outChain:Promise.resolve()
+};
+var msgs = {};        // id -> record
+var tombstones = {};  // 已焚毀/清除/到期的 id，避免其他中繼站的舊副本讓訊息復活
+var seenLive = {};    // 即時訊息去重（多個中繼站會重複送達）
+
+/* ---------- utils ---------- */
+function hexBytes(hex){
+  var bytes=new Uint8Array(hex.length/2);
+  for(var i=0;i<bytes.length;i++) bytes[i]=parseInt(hex.substr(i*2,2),16);
+  return bytes;
+}
+/* ---------- 純 JS 加密備援 ----------
+   直接開檔案、App 內建瀏覽器等環境常沒有 crypto.subtle，
+   以前會在首頁就被擋下、輸入代碼完全進不去。以下 SHA-256／
+   HMAC／PBKDF2 純 JS 實作與瀏覽器內建的結果完全相同，
+   兩邊不論用哪一種都能互通；有內建功能時優先用內建的（較快）。 */
+function utf8Encode(s){
+  if(window.TextEncoder) return new TextEncoder().encode(s);
+  var bin=unescape(encodeURIComponent(s)), bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+  return bytes;
+}
+function utf8Decode(bytes){
+  if(window.TextDecoder) return new TextDecoder().decode(bytes);
+  var bin="";
+  for(var i=0;i<bytes.length;i+=8192)
+    bin+=String.fromCharCode.apply(null, bytes.subarray(i, i+8192));
+  return decodeURIComponent(escape(bin));
+}
+function concatBytes(){
+  var total=0, i;
+  for(i=0;i<arguments.length;i++) total+=arguments[i].length;
+  var out=new Uint8Array(total), off=0;
+  for(i=0;i<arguments.length;i++){ out.set(arguments[i], off); off+=arguments[i].length; }
+  return out;
+}
+var SHA256_K=[
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+function sha256Bytes(msg){
+  var H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  var len=msg.length, bitLen=len*8;
+  var padded=new Uint8Array(((len+9+63)>>6)<<6);
+  padded.set(msg); padded[len]=0x80;
+  var dv=new DataView(padded.buffer);
+  dv.setUint32(padded.length-4, bitLen>>>0);
+  dv.setUint32(padded.length-8, Math.floor(bitLen/4294967296));
+  var w=new Uint32Array(64);
+  function rotr(x,n){ return (x>>>n)|(x<<(32-n)); }
+  for(var off=0; off<padded.length; off+=64){
+    var i;
+    for(i=0;i<16;i++) w[i]=dv.getUint32(off+i*4);
+    for(i=16;i<64;i++){
+      var s0=rotr(w[i-15],7)^rotr(w[i-15],18)^(w[i-15]>>>3);
+      var s1=rotr(w[i-2],17)^rotr(w[i-2],19)^(w[i-2]>>>10);
+      w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0;
+    }
+    var a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+    for(i=0;i<64;i++){
+      var S1=rotr(e,6)^rotr(e,11)^rotr(e,25);
+      var ch=(e&f)^(~e&g);
+      var t1=(h+S1+ch+SHA256_K[i]+w[i])>>>0;
+      var S0=rotr(a,2)^rotr(a,13)^rotr(a,22);
+      var maj=(a&b)^(a&c)^(b&c);
+      var t2=(S0+maj)>>>0;
+      h=g; g=f; f=e; e=(d+t1)>>>0; d=c; c=b; b=a; a=(t1+t2)>>>0;
+    }
+    H[0]=(H[0]+a)>>>0; H[1]=(H[1]+b)>>>0; H[2]=(H[2]+c)>>>0; H[3]=(H[3]+d)>>>0;
+    H[4]=(H[4]+e)>>>0; H[5]=(H[5]+f)>>>0; H[6]=(H[6]+g)>>>0; H[7]=(H[7]+h)>>>0;
+  }
+  var out=new Uint8Array(32), odv=new DataView(out.buffer);
+  for(var j=0;j<8;j++) odv.setUint32(j*4, H[j]);
+  return out;
+}
+function hmacSha256(key, msg){
+  var k=key.length>64 ? sha256Bytes(key) : key;
+  var ipad=new Uint8Array(64), opad=new Uint8Array(64), i;
+  for(i=0;i<64;i++){
+    var kb=i<k.length ? k[i] : 0;
+    ipad[i]=kb^0x36; opad[i]=kb^0x5c;
+  }
+  return sha256Bytes(concatBytes(opad, sha256Bytes(concatBytes(ipad, msg))));
+}
+function pbkdf2Sha256(password, salt, iterations, dkLen){
+  var out=new Uint8Array(dkLen), done=0, block=1;
+  while(done<dkLen){
+    var blockBytes=new Uint8Array(4);
+    new DataView(blockBytes.buffer).setUint32(0, block);
+    var u=hmacSha256(password, concatBytes(salt, blockBytes));
+    var t=new Uint8Array(u);
+    for(var i=1;i<iterations;i++){
+      u=hmacSha256(password, u);
+      for(var j=0;j<32;j++) t[j]^=u[j];
+    }
+    var take=Math.min(32, dkLen-done);
+    out.set(t.subarray(0, take), done);
+    done+=take; block++;
+  }
+  return out;
+}
+function bytesToHex(bytes){
+  return Array.prototype.map.call(bytes, function(b){
+    return b.toString(16).padStart(2,"0");
+  }).join("");
+}
+/* PBKDF2 推導：有 crypto.subtle 用內建，否則（或內建失敗）用純 JS，
+   兩者結果相同。回傳 Promise<Uint8Array>。 */
+function pbkdf2(passwordStr, saltBytes){
+  var password=utf8Encode(passwordStr);
+  function pure(){
+    return pbkdf2Sha256(password, saltBytes, PBKDF2_ITERS, 32);
+  }
+  if(window.crypto && crypto.subtle && crypto.subtle.importKey){
+    return crypto.subtle.importKey("raw", password, "PBKDF2", false, ["deriveBits"])
+      .then(function(base){ return crypto.subtle.deriveBits(
+        {name:"PBKDF2", salt:saltBytes, iterations:PBKDF2_ITERS, hash:"SHA-256"},
+        base, 256); })
+      .then(function(bits){ return new Uint8Array(bits); })
+      .catch(function(){ return pure(); });
+  }
+  return Promise.resolve().then(pure);
+}
+function verifyCode(s){
+  return pbkdf2(s, hexBytes(CODE_SALT)).then(function(bits){
+    var hex=bytesToHex(bits);
+    var diff=hex.length^CODE_CHECK.length;
+    for(var i=0;i<hex.length && i<CODE_CHECK.length;i++)
+      diff|=hex.charCodeAt(i)^CODE_CHECK.charCodeAt(i);
+    return diff===0;
+  });
+}
+function b64(buf){ var bytes=new Uint8Array(buf), s="";
+  for(var i=0;i<bytes.length;i+=8192)
+    s+=String.fromCharCode.apply(null, bytes.subarray(i, i+8192));
+  return btoa(s); }
+function unb64(s){ var bin=atob(s), bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i); return bytes; }
+var toastTimer=null;
+function toast(text){ var t=$("toast"); t.textContent=text; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("show")},2800); }
+function scrollBottom(){ var m=$("messages"); m.scrollTop=m.scrollHeight; }
+function fmtTtl(secs){
+  if(secs>=60 && secs%60===0) return (secs/60)+" 分鐘";
+  if(secs>60) return Math.floor(secs/60)+" 分 "+(secs%60)+" 秒";
+  return secs+" 秒";
+}
+function fmtExp(exp){
+  var d=new Date(exp), now=new Date();
+  var hh=String(d.getHours()).padStart(2,"0"), mm=String(d.getMinutes()).padStart(2,"0");
+  var dayMs=24*60*60*1000;
+  var startToday=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+  var startExp=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+  var when = startExp===startToday ? "今天" :
+             startExp===startToday+dayMs ? "明天" :
+             (d.getMonth()+1)+"/"+d.getDate();
+  return when+" "+hh+":"+mm;
+}
+function anyConnected(){
+  return state.clients.some(function(c){ return c.connected; });
+}
+/* 所有對外發布依序執行，避免「送出後立刻清除」時清除跑在訊息前面 */
+function enqueue(fn){
+  state.outChain = state.outChain.then(fn, fn);
+  return state.outChain;
+}
+
+/* ---------- crypto ----------
+   金鑰由代碼經 PBKDF2 推導；加密用 HMAC-SHA256 計數器模式串流
+   加上 HMAC 認證標籤（先加密後認證）。不依賴 crypto.subtle，
+   直接開檔案、內建瀏覽器等環境也能用，兩邊結果一致。
+   中繼站上只看得到密文。 */
+function deriveKey(codeRaw){
+  return pbkdf2(codeRaw, utf8Encode("burn-chat-v1"));
+}
+function topicFor(codeRaw){
+  var h=sha256Bytes(utf8Encode("burn-chat-topic-v2:"+codeRaw));
+  return Promise.resolve("burnchat/v2/"+b64(h).replace(/[^A-Za-z0-9]/g,"").slice(0,36));
+}
+function keystreamXor(key, iv, data){
+  var out=new Uint8Array(data.length);
+  for(var off=0, counter=0; off<data.length; off+=32, counter++){
+    var counterBytes=new Uint8Array(4);
+    new DataView(counterBytes.buffer).setUint32(0, counter);
+    var block=hmacSha256(key, concatBytes(iv, counterBytes));
+    var take=Math.min(32, data.length-off);
+    for(var i=0;i<take;i++) out[off+i]=data[off+i]^block[i];
+  }
+  return out;
+}
+function authTag(key, iv, ct){
+  return hmacSha256(key, concatBytes(utf8Encode("burn-chat-tag"), iv, ct))
+    .subarray(0, 16);
+}
+function encryptObj(obj){
+  var iv=randBytes(12);
+  var ct=keystreamXor(state.key, iv, utf8Encode(JSON.stringify(obj)));
+  var sealed=concatBytes(ct, authTag(state.key, iv, ct));
+  return Promise.resolve(JSON.stringify({iv:b64(iv), ct:b64(sealed)}));
+}
+function decryptPayload(raw){
+  var p; try{ p=JSON.parse(raw); }catch(e){ return Promise.resolve(null); }
+  if(!p.iv || !p.ct || !state.key) return Promise.resolve(null);
+  try{
+    var iv=unb64(p.iv), sealed=unb64(p.ct);
+    if(sealed.length<16) return Promise.resolve(null);
+    var ct=sealed.subarray(0, sealed.length-16);
+    var tag=sealed.subarray(sealed.length-16);
+    var expect=authTag(state.key, iv, ct);
+    var diff=0;
+    for(var i=0;i<16;i++) diff|=tag[i]^expect[i];
+    if(diff!==0) return Promise.resolve(null);
+    var pt=keystreamXor(state.key, iv, ct);
+    return Promise.resolve(JSON.parse(utf8Decode(pt)));
+  }catch(e){ return Promise.resolve(null); }
+}
+
+/* ---------- publishing ---------- */
+function publishRaw(entry, topic, payload, opts){
+  if(!entry || !entry.connected || !entry.client) return false;
+  try{ entry.client.publish(topic, payload, opts); return true; }catch(e){ return false; }
+}
+function sendLiveTo(entry, obj){
+  obj.from=state.myId; obj.ts=Date.now(); obj.n=randId();
+  return encryptObj(obj).then(function(payload){
+    publishRaw(entry, state.liveTopic, payload, {qos:0, retain:false});
+  }).catch(function(){});
+}
+function sendLive(obj){
+  if(!state.key || !state.liveTopic) return;
+  obj.from=state.myId; obj.ts=Date.now(); obj.n=randId();
+  enqueue(function(){
+    return encryptObj(obj).then(function(payload){
+      state.clients.forEach(function(entry){
+        publishRaw(entry, state.liveTopic, payload, {qos:0, retain:false});
+      });
+    }).catch(function(){});
+  });
+}
+function mailOpts(entry, exp){
+  var opts={qos:1, retain:true};
+  if(entry.proto===5){
+    var secs=Math.max(60, Math.round((exp-Date.now())/1000));
+    opts.properties={messageExpiryInterval:secs};
+  }
+  return opts;
+}
+function publishMailTo(rec, idx){
+  var entry=state.clients[idx];
+  if(!entry || !rec.payloadStr) return;
+  if(publishRaw(entry, state.mailPrefix+rec.id, rec.payloadStr, mailOpts(entry, rec.exp))){
+    rec.publishedTo[idx]=true;
+    if(rec.mine && rec.meta && rec.state==="stored")
+      rec.meta.textContent=mineMetaText(rec);
+  }
+}
+function publishMailAll(rec){
+  state.clients.forEach(function(entry, idx){ publishMailTo(rec, idx); });
+}
+/* 從中繼站刪除一則留言的密文（空 retained 訊息），並記下墓碑防復活 */
+function clearRetained(id){
+  tombstones[id]=Date.now();
+  enqueue(function(){
+    state.clients.forEach(function(entry){
+      publishRaw(entry, state.mailPrefix+id, "", {qos:1, retain:true});
+    });
+  });
+}
+
+/* ---------- status / presence ---------- */
+function setStatus(){
+  var dot=$("statusDot"), txt=$("statusText"), name=$("peerName");
+  $("composerInput").disabled=false;
+  $("sendBtn").disabled=false;
+  $("photoBtn").disabled=false;
+  $("composerInput").placeholder = state.peerOnline ?
+    "輸入訊息，顯示後焚毀" : "先留言，保留 6 小時";
+  if(!anyConnected()){
+    var waited = Date.now() - (state.offlineSince || state.enteredAt || Date.now());
+    if(waited > 8000){
+      dot.className="dot off";
+      txt.textContent="連不上 · 重連中…";
+    }else{
+      dot.className = state.everOnline ? "dot off" : "dot";
+      txt.textContent = state.everOnline ? "重新連線中…" : "連線中…";
+    }
+    if(!state.peerId) name.textContent="等待對方加入";
+  }
+  else if(state.peerOnline){
+    dot.className="dot on"; name.textContent="對方";
+    txt.textContent = "已連線 · 加密中";
+  }
+  else if(state.peerId){
+    dot.className="dot off"; name.textContent="對方";
+    txt.textContent="對方不在 · 可先留言";
+  }
+  else{
+    dot.className="dot on"; name.textContent="等待對方加入";
+    txt.textContent="已連線 · 等待對方";
+  }
+}
+function sysLine(text){
+  var d=document.createElement("div"); d.className="sysline"; d.textContent=text;
+  $("messages").appendChild(d); scrollBottom();
+  /* 系統提示顯示 5 秒後自動消失，不留在畫面上 */
+  setTimeout(function(){
+    d.classList.add("fading");
+    setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); }, 450);
+  }, 5000);
+}
+function ashLine(text){
+  var ash=document.createElement("div"); ash.className="ash"; ash.textContent="— "+text+" —";
+  $("messages").appendChild(ash); scrollBottom();
+  setTimeout(function(){ ash.classList.add("fading");
+    setTimeout(function(){ if(ash.parentNode) ash.parentNode.removeChild(ash); },1300);
+  }, 3200);
+}
+/* 不鎖定單一裝置：同一個人可能手機、電腦同時開著，或換瀏覽器開啟時
+   裝置代號會變。以前把後進來的裝置當第三方擋掉，結果真正的對方進不來。
+   代碼正確才解得開訊息，所以其他裝置一律視為對方，全部接受。 */
+function acceptFrom(from){
+  if(!from || from===state.myId) return false;
+  if(!state.peerId) state.peerId=from;
+  return true;
+}
+function refreshPeerOnline(){
+  var now=Date.now(), online=false;
+  Object.keys(state.peers).forEach(function(id){
+    if(now-state.peers[id]>12000) delete state.peers[id];
+    else online=true;
+  });
+  state.peerOnline=online;
+  return online;
+}
+function notePeer(obj){
+  var now=Date.now();
+  var isNew=!state.peers[obj.from] || now-state.peers[obj.from]>12000;
+  state.peers[obj.from]=now;
+  state.peerId=obj.from;
+  state.peerLastSeen=now;
+  state.peerOnline=true; state.peerEverOnline=true;
+  $("inviteBanner").hidden=true;
+  if(isNew){
+    /* 讓對方知道他先前的留言我們已收到（尚未閱讀） */
+    Object.keys(msgs).forEach(function(id){
+      var rec=msgs[id];
+      if(!rec.mine && rec.state==="sealed") sendLive({t:"delivered", id:id});
+    });
+  }
+  setStatus();
+}
+
+/* ---------- messages ---------- */
+function addTimer(rec, t){ rec.timers.push(t); }
+function clearRecTimers(rec){ rec.timers.forEach(function(t){clearTimeout(t);clearInterval(t)}); rec.timers=[]; }
+function insertSorted(wrap, ts){
+  var box=$("messages"), kids=box.children;
+  for(var i=0;i<kids.length;i++){
+    var kts=kids[i].getAttribute && kids[i].getAttribute("data-ts");
+    if(kts && Number(kts)>ts){ box.insertBefore(wrap, kids[i]); return; }
+  }
+  box.appendChild(wrap);
+}
+/* 網址自動變可點連結，其餘文字原樣顯示 */
+function appendRichText(parent, text){
+  var re=/https?:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&()*+,;=%]+/g, last=0, m;
+  while((m=re.exec(text))!==null){
+    var url=m[0], trail="";
+    var tm=url.match(/[.,;:!?)\]]+$/);
+    if(tm){ trail=tm[0]; url=url.slice(0, url.length-trail.length); }
+    if(m.index>last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+    var a=document.createElement("a");
+    a.href=url; a.textContent=url; a.target="_blank"; a.rel="noopener noreferrer";
+    parent.appendChild(a);
+    if(trail) parent.appendChild(document.createTextNode(trail));
+    last=m.index+m[0].length;
+  }
+  if(last<text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+}
+function photoImg(rec){
+  var img=document.createElement("img");
+  img.className="photo"; img.src=rec.img; img.alt="照片";
+  img.addEventListener("click", function(){ openOverlay(rec.id); });
+  return img;
+}
+function mineMetaText(rec){
+  if(rec.state==="delivered")
+    return "對方已收到 · 未讀將於 "+fmtExp(rec.exp)+" 自動刪除";
+  var sent = rec.restored || Object.keys(rec.publishedTo).length>0;
+  if(!sent)
+    return "尚未送出 · 連上中繼站後自動送出，未讀保留 6 小時";
+  return "已保留 · 等對方進來直接顯示，未讀將於 "+fmtExp(rec.exp)+" 自動刪除";
+}
+function renderMine(obj, payloadStr, restored){
+  var wrap=document.createElement("div"); wrap.className="msg mine";
+  wrap.setAttribute("data-ts", obj.ts);
+  var bubble=document.createElement("div"); bubble.className="bubble";
+  var rec={id:obj.id, el:wrap, bubble:bubble, meta:null, mine:true, kind:obj.kind,
+           text:obj.text||"", img:obj.img||"", ttl:obj.ttl, ts:obj.ts, exp:obj.exp,
+           state:"stored", timers:[], payloadStr:payloadStr||null, publishedTo:{},
+           restored:!!restored};
+  if(obj.kind==="photo"){
+    bubble.classList.add("photo-bubble");
+    bubble.appendChild(photoImg(rec));
+  }else{
+    var txt=document.createElement("span"); txt.className="txt";
+    appendRichText(txt, rec.text);
+    bubble.appendChild(txt);
+  }
+  var meta=document.createElement("div"); meta.className="meta";
+  meta.textContent=mineMetaText(rec);
+  rec.meta=meta;
+  var row=document.createElement("div"); row.className="bubble-row";
+  var countdown=document.createElement("span"); countdown.className="countdown"; countdown.hidden=true;
+  rec.row=row; rec.countdown=countdown;
+  row.appendChild(bubble); row.appendChild(countdown);
+  wrap.appendChild(row); wrap.appendChild(meta);
+  msgs[obj.id]=rec;
+  insertSorted(wrap, obj.ts); scrollBottom();
+  return rec;
+}
+var FLAME_SVG='<svg viewBox="0 0 24 24"><path d="M12 2c1 3.2-1.2 4.9-2.6 6.4C8.1 9.8 7 11.3 7 13.5A5 5 0 0 0 17 13.5c0-1.5-.6-2.7-1.4-3.9-.4 1-1.1 1.7-2.1 2.1.3-2.9-.3-6.4-1.5-9.7zM12 22a7 7 0 0 1-7-7c0-2.4 1.1-4.3 2.4-6C8.9 7.2 10.5 5.6 10.8 3c.1-.6.9-.8 1.3-.3C14.3 5.2 15 8 14.7 10.6c.6-.5 1.1-1.2 1.4-2 .2-.5 1-.6 1.3-.1C18.6 10.2 19 12 19 15a7 7 0 0 1-7 7z"/></svg>';
+var PHOTO_SVG='<svg viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>';
+function renderTheirs(obj){
+  var wrap=document.createElement("div"); wrap.className="msg theirs";
+  wrap.setAttribute("data-ts", obj.ts);
+  var bubble=document.createElement("button"); bubble.type="button"; bubble.className="bubble sealed";
+  bubble.innerHTML = obj.kind==="photo" ? PHOTO_SVG : FLAME_SVG;
+  var label=document.createElement("span");
+  var head=document.createTextNode(obj.kind==="photo" ? "照片" : "訊息");
+  var small=document.createElement("small");
+  small.textContent="顯示後 "+fmtTtl(obj.ttl)+"焚毀 · 未讀將於 "+fmtExp(obj.exp)+" 自動刪除";
+  label.appendChild(head); label.appendChild(small);
+  bubble.appendChild(label);
+  var row=document.createElement("div"); row.className="bubble-row";
+  var countdown=document.createElement("span"); countdown.className="countdown"; countdown.hidden=true;
+  row.appendChild(bubble); row.appendChild(countdown);
+  wrap.appendChild(row);
+  var rec={id:obj.id, el:wrap, bubble:bubble, row:row, countdown:countdown, meta:null, mine:false, kind:obj.kind,
+           text:obj.text||"", img:obj.img||"", ttl:obj.ttl, ts:obj.ts, exp:obj.exp,
+           state:"sealed", timers:[], payloadStr:null, publishedTo:{}};
+  msgs[obj.id]=rec;
+  insertSorted(wrap, obj.ts); scrollBottom();
+  bubble.addEventListener("click", function(){ reveal(obj.id); });
+  $("inviteBanner").hidden=true;
+  /* 直接顯示內容，不用再按一下：顯示當下就開始倒數焚毀。
+     若畫面在背景（切到其他 App），先不顯示也不倒數，
+     回到畫面時自動顯示，避免還沒看到就燒掉。 */
+  if(!document.hidden) reveal(obj.id);
+  return rec;
+}
+function startCountdown(rec, seconds, onDone){
+  var start=Date.now(), total=seconds*1000;
+  if(rec.meta) rec.meta.style.display="none";
+  function tick(){
+    var left=Math.max(0, total-(Date.now()-start));
+    if(rec.countdown){
+      rec.countdown.hidden=false;
+      rec.countdown.textContent=Math.ceil(left/1000)+"秒";
+    }
+    if(left<=0){ clearInterval(iv); onDone(); }
+  }
+  var iv=setInterval(tick,100);
+  addTimer(rec, iv); tick();
+}
+function removeMsg(id, ashText, animate){
+  var rec=msgs[id]; if(!rec) return;
+  clearRecTimers(rec);
+  rec.text=""; rec.img=""; rec.payloadStr=null;
+  delete msgs[id];
+  if(state.overlayId===id) closeOverlay();
+  if(animate){
+    rec.el.classList.add("burning");
+    setTimeout(function(){
+      if(rec.el.parentNode) rec.el.parentNode.removeChild(rec.el);
+    }, 680);
+  }else if(rec.el.parentNode){
+    rec.el.parentNode.removeChild(rec.el);
+  }
+  if(ashText) ashLine(ashText);
+}
+function reveal(id){
+  var rec=msgs[id]; if(!rec || rec.state!=="sealed") return;
+  rec.state="reading"; clearRecTimers(rec);
+  var bubble=document.createElement("div"); bubble.className="bubble";
+  if(rec.kind==="photo"){
+    bubble.classList.add("photo-bubble");
+    bubble.appendChild(photoImg(rec));
+  }else{
+    var txt=document.createElement("span"); txt.className="txt";
+    appendRichText(txt, rec.text);
+    bubble.appendChild(txt);
+  }
+  rec.row.replaceChild(bubble, rec.bubble); rec.bubble=bubble;
+  sendLive({t:"read", id:id});
+  startCountdown(rec, rec.ttl, function(){
+    clearRetained(id);
+    sendLive({t:"burned", id:id});
+    removeMsg(id, "訊息已焚毀", true);
+  });
+  scrollBottom();
+}
+function isUnread(rec){
+  return rec.state==="stored" || rec.state==="delivered" || rec.state==="sealed";
+}
+function expireSweep(){
+  var now=Date.now(), expired=[];
+  Object.keys(msgs).forEach(function(id){
+    var rec=msgs[id];
+    if(isUnread(rec) && rec.exp<=now) expired.push(id);
+  });
+  if(!expired.length) return;
+  expired.forEach(function(id){
+    clearRetained(id);
+    sendLive({t:"expired", id:id});
+    removeMsg(id, null, true);
+  });
+  ashLine("未讀逾 6 小時，訊息已自動刪除");
+}
+function clearAllLocal(before, ashText){
+  if(before>state.clearedBefore) state.clearedBefore=before;
+  var ids=Object.keys(msgs).filter(function(id){ return msgs[id].ts<=before; });
+  ids.forEach(function(id){
+    clearRetained(id);
+    removeMsg(id, null, true);
+  });
+  if(ashText) ashLine(ashText);
+  return ids.length;
+}
+
+/* ---------- incoming ---------- */
+function handleMail(obj, payloadStr){
+  if(!obj || obj.t!=="msg" || !obj.id || typeof obj.ts!=="number") return;
+  if(obj.kind!=="text" && obj.kind!=="photo") return;
+  if(obj.kind==="text" && typeof obj.text!=="string") return;
+  if(obj.kind==="photo" && (typeof obj.img!=="string" ||
+     obj.img.indexOf("data:image/")!==0)) return;
+  obj.ttl=Math.min(300, Math.max(3, obj.ttl||60));
+  if(typeof obj.exp!=="number") obj.exp=obj.ts+KEEP_MS;
+  /* 舊版送出的訊息到期時間較長，一律以送出後 6 小時為準 */
+  if(obj.exp>obj.ts+KEEP_MS) obj.exp=obj.ts+KEEP_MS;
+  if(obj.kind==="text") obj.text=obj.text.slice(0,2000);
+  /* 已焚毀/清除/到期的舊副本：再清一次中繼站，不讓它復活 */
+  if(tombstones[obj.id] || obj.ts<=state.clearedBefore || obj.exp<=Date.now()){
+    clearRetained(obj.id);
+    return;
+  }
+  if(msgs[obj.id]) return;   /* 多個中繼站重複送達 */
+  if(obj.from===state.myId){
+    renderMine(obj, payloadStr, true);
+    return;
+  }
+  if(!acceptFrom(obj.from)) return;
+  var rec=renderTheirs(obj);
+  /* 已直接顯示時 reveal 已送出 read，不必再送 delivered */
+  if(rec.state==="sealed") sendLive({t:"delivered", id:obj.id});
+  setStatus();
+}
+function handleLive(obj){
+  if(!obj || !obj.t || obj.from===state.myId) return;
+  if(obj.n){
+    if(seenLive[obj.n]) return;
+    seenLive[obj.n]=Date.now();
+  }
+  if(!acceptFrom(obj.from)) return;
+  if(obj.t!=="bye") notePeer(obj);
+  switch(obj.t){
+    case "hello":
+      if(!obj.r) sendLive({t:"hello", r:1});
+      break;
+    case "ping": break;
+    case "away":
+      state.peerAway=true;
+      setStatus(); break;
+    case "back": state.peerAway=false; setStatus(); break;
+    case "typing":
+      $("typingLine").hidden=false;
+      clearTimeout(state.typingTimer);
+      state.typingTimer=setTimeout(function(){$("typingLine").hidden=true},3000);
+      break;
+    case "delivered": { var r1=msgs[obj.id];
+      if(r1 && r1.mine && r1.state==="stored"){
+        r1.state="delivered"; r1.meta.textContent=mineMetaText(r1); } break; }
+    case "read": { var r2=msgs[obj.id];
+      if(r2 && r2.mine && isUnread(r2)){
+        r2.state="reading"; clearRecTimers(r2);
+        startCountdown(r2, r2.ttl+1, function(){
+          clearRetained(obj.id);
+          removeMsg(obj.id, "訊息已焚毀", true);
+        });
+      } break; }
+    case "burned": { var r3=msgs[obj.id];
+      tombstones[obj.id]=Date.now();
+      if(r3 && r3.mine && r3.state!=="reading") removeMsg(obj.id, "訊息已焚毀", true);
+      break; }
+    case "expired": { var r4=msgs[obj.id];
+      tombstones[obj.id]=Date.now();
+      if(r4 && isUnread(r4)){
+        clearRetained(obj.id);
+        removeMsg(obj.id, "未讀逾 6 小時，訊息已自動刪除", true);
+      } break; }
+    case "clearall":
+      if(typeof obj.before==="number" && obj.before>state.clearedBefore){
+        clearAllLocal(obj.before, "對方清除了所有留言");
+      }
+      break;
+    case "bye":
+      /* 只移除離開的那台裝置，其他裝置還在就仍算對方在線 */
+      delete state.peers[obj.from];
+      if(!refreshPeerOnline()){
+        state.peerAway=false;
+        $("typingLine").hidden=true;
+      }
+      setStatus(); break;
+  }
+}
+
+/* ---------- connection ---------- */
+function onBrokerConnect(idx){
+  var entry=state.clients[idx];
+  entry.connected=true; entry.everConnected=true;
+  var wasOnline=state.everOnline;
+  state.everOnline=true;
+  state.offlineSince=0; state.offlineWarned=false;
+  entry.client.subscribe([state.liveTopic, state.mailPrefix+"+"], {qos:1}, function(){});
+  sendLiveTo(entry, {t:"hello"});
+  /* 把自己未讀的留言補放到這個中繼站；已刪除的再清一次，防舊副本復活 */
+  enqueue(function(){
+    Object.keys(msgs).forEach(function(id){
+      var rec=msgs[id];
+      if(rec.mine && isUnread(rec) && rec.payloadStr && !rec.publishedTo[idx])
+        publishMailTo(rec, idx);
+    });
+    Object.keys(tombstones).forEach(function(id){
+      publishRaw(entry, state.mailPrefix+id, "", {qos:1, retain:true});
+    });
+  });
+  if(!wasOnline) sysLine("已連線 · 等待對方");
+  setStatus();
+}
+function connectBroker(idx, proto, gen){
+  var entry={client:null, connected:false, everConnected:false, proto:proto, dead:false};
+  state.clients[idx]=entry;
+  var client;
+  try{
+    client=mqtt.connect(BROKERS[idx], {
+      clientId:"burn-"+randId(), clean:true, reconnectPeriod:0, keepalive:30,
+      connectTimeout:7000, protocolVersion:proto
+    });
+  }catch(e){ scheduleReconnect(idx, proto, gen); return; }
+  entry.client=client;
+  client.on("connect", function(){
+    if(gen!==state.session || entry.dead) return;
+    onBrokerConnect(idx);
+  });
+  client.on("message", function(topic, payload){
+    if(gen!==state.session) return;
+    var raw=payload.toString();
+    if(topic===state.liveTopic){
+      if(!raw) return;
+      decryptPayload(raw).then(handleLive);
+    }else if(topic.indexOf(state.mailPrefix)===0){
+      var id=topic.slice(state.mailPrefix.length);
+      if(!raw){
+        /* 對方（或自己）從中繼站刪除了這則留言 */
+        tombstones[id]=Date.now();
+        var rec=msgs[id];
+        if(rec && isUnread(rec)) removeMsg(id, null, true);
+        return;
+      }
+      decryptPayload(raw).then(function(obj){
+        if(obj) handleMail(obj, raw);
+        /* 解不開的是舊版留下的密文，清掉免得一直留在中繼站 */
+        else clearRetained(id);
+      });
+    }
+  });
+  function onDown(){
+    if(gen!==state.session || entry.dead) return;
+    entry.dead=true;
+    var wasConnected=entry.connected;
+    entry.connected=false;
+    try{ client.end(true); }catch(e){}
+    setStatus();
+    /* MQTT 5 連不上就退回 3.1.1（保留訊息仍可用，只是沒有伺服器端到期） */
+    var nextProto=(!entry.everConnected && proto===5) ? 4 : proto;
+    scheduleReconnect(idx, nextProto, gen, wasConnected?3000:1500);
+  }
+  client.on("close", onDown);
+  client.on("error", function(){});
+}
+function scheduleReconnect(idx, proto, gen, delay){
+  var entry=state.clients[idx];
+  var timer=setTimeout(function(){
+    if(gen!==state.session) return;
+    connectBroker(idx, proto, gen);
+  }, delay||3000);
+  if(entry){ entry.reconnectTimer=timer; entry.nextProto=proto; }
+}
+/* 回到畫面／網路恢復時，不等重連計時，立刻重連所有斷線的中繼站 */
+function forceReconnect(){
+  if(!state.key || !state.liveTopic) return;
+  var gen=state.session;
+  state.clients.forEach(function(entry, idx){
+    if(entry && entry.dead && !entry.connected){
+      clearTimeout(entry.reconnectTimer);
+      connectBroker(idx, entry.nextProto || entry.proto || 5, gen);
+    }
+  });
+  if(anyConnected()) sendLive({t:"hello"});
+}
+var MQTT_CDNS=[
+  "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js"
+];
+function connectAll(gen, cdnIdx){
+  if(typeof mqtt==="undefined"){
+    cdnIdx=cdnIdx||0;
+    if(cdnIdx>=MQTT_CDNS.length){
+      $("statusDot").className="dot off";
+      $("statusText").textContent="連不上中繼站";
+      toast("連線元件載入失敗，請檢查網路後重新整理");
+      sysLine("載入失敗，請用 Chrome／Safari 直接開啟");
+      return;
+    }
+    var s=document.createElement("script");
+    s.src=MQTT_CDNS[cdnIdx];
+    s.onload=function(){ if(gen===state.session) connectAll(gen, cdnIdx); };
+    s.onerror=function(){ if(gen===state.session) connectAll(gen, cdnIdx+1); };
+    document.head.appendChild(s);
+    return;
+  }
+  BROKERS.forEach(function(url, idx){ connectBroker(idx, 5, gen); });
+  clearInterval(state.pingTimer); clearInterval(state.watchTimer);
+  state.pingTimer=setInterval(function(){
+    if(anyConnected()) sendLive({t:"ping"});
+  }, 3000);
+  state.watchTimer=setInterval(function(){
+    var now=Date.now();
+    if(anyConnected()){
+      state.offlineSince=0; state.offlineWarned=false;
+    }else{
+      if(!state.offlineSince) state.offlineSince=now;
+      if(now-state.offlineSince>15000 && !state.offlineWarned){
+        state.offlineWarned=true;
+        sysLine("連不上中繼站，請用 Chrome／Safari 直接開啟，勿用 LINE 內建瀏覽器");
+      }
+    }
+    setStatus();
+    if(state.peerOnline && !refreshPeerOnline()){
+      state.peerAway=false;
+      $("typingLine").hidden=true;
+      setStatus();
+    }
+    Object.keys(seenLive).forEach(function(n){
+      if(now-seenLive[n]>90000) delete seenLive[n];
+    });
+    expireSweep();
+  }, 2000);
+}
+
+function enterRoom(codeRaw){
+  state.code=codeRaw;
+  state.session++;
+  var gen=state.session;
+  state.peerId=null; state.peerOnline=false; state.peerAway=false; state.peers={};
+  state.peerEverOnline=false; state.everOnline=false;
+  state.enteredAt=Date.now(); state.offlineSince=Date.now(); state.offlineWarned=false;
+  state.clearedBefore=0; state.pendingPhoto=null;
+  msgs={}; tombstones={}; seenLive={};
+  $("messages").innerHTML="";
+  $("inviteBanner").hidden=false;
+  hidePhotoPreview();
+  $("homeScreen").classList.remove("active");
+  $("chatScreen").classList.add("active");
+  sysLine("加密傳送 · 未讀保留 6 小時");
+  setStatus();
+  Promise.all([deriveKey(codeRaw), topicFor(codeRaw)]).then(function(r){
+    if(gen!==state.session) return;
+    state.key=r[0]; state.topicBase=r[1];
+    state.liveTopic=r[1]+"/live";
+    state.mailPrefix=r[1]+"/mail/";
+    connectAll(gen);
+  }).catch(function(){ toast("進入失敗，請離開後再試一次"); });
+}
+function leaveRoom(silent){
+  state.session++;
+  var entries=state.clients;
+  state.clients=[];
+  if(!silent && state.key && state.liveTopic){
+    var obj={t:"bye", from:state.myId, ts:Date.now(), n:randId()};
+    encryptObj(obj).then(function(payload){
+      entries.forEach(function(entry){
+        publishRaw(entry, state.liveTopic, payload, {qos:0, retain:false});
+      });
+    }).catch(function(){});
+  }
+  setTimeout(function(){
+    entries.forEach(function(entry){
+      entry.dead=true; entry.connected=false;
+      try{ if(entry.client) entry.client.end(true); }catch(e){}
+    });
+  }, silent?0:500);
+  clearInterval(state.pingTimer); clearInterval(state.watchTimer);
+  Object.keys(msgs).forEach(function(id){ clearRecTimers(msgs[id]); });
+  msgs={}; tombstones={}; seenLive={};
+  state.key=null; state.topicBase=null; state.liveTopic=null; state.mailPrefix=null;
+  state.peerId=null; state.peerOnline=false; state.peers={}; state.pendingPhoto=null;
+  closeOverlay(); hidePhotoPreview();
+  $("chatScreen").classList.remove("active");
+  $("homeScreen").classList.add("active");
+  $("codeInput").value="";
+}
+
+/* ---------- sending ---------- */
+function sendMessage(kind, content){
+  var now=Date.now();
+  var obj={t:"msg", id:randId(), kind:kind, ttl:state.ttl,
+           from:state.myId, ts:now, exp:now+KEEP_MS};
+  if(kind==="photo"){ obj.img=content.dataUrl; obj.w=content.w; obj.h=content.h; }
+  else obj.text=content;
+  var rec=renderMine(obj, null);
+  enqueue(function(){
+    return encryptObj(obj).then(function(payload){
+      rec.payloadStr=payload;
+      if(msgs[rec.id]===rec && isUnread(rec)) publishMailAll(rec);
+    }).catch(function(){ toast("訊息加密失敗，請再試一次"); });
+  });
+}
+function doSend(){
+  var text=$("composerInput").value.trim();
+  if(!text && !state.pendingPhoto) return;
+  if(text) sendMessage("text", text.slice(0,2000));
+  if(state.pendingPhoto){
+    sendMessage("photo", state.pendingPhoto);
+    state.pendingPhoto=null;
+    hidePhotoPreview();
+  }
+  $("composerInput").value=""; autoGrow(); $("composerInput").focus();
+}
+
+/* ---------- photo ---------- */
+function hidePhotoPreview(){ $("photoPreview").hidden=true; }
+function loadBitmap(file){
+  function viaImage(){
+    return new Promise(function(resolve, reject){
+      var url=URL.createObjectURL(file);
+      var img=new Image();
+      img.onload=function(){ resolve({src:img, w:img.naturalWidth, h:img.naturalHeight,
+        done:function(){ URL.revokeObjectURL(url); }}); };
+      img.onerror=function(){ URL.revokeObjectURL(url); reject(new Error("decode")); };
+      img.src=url;
+    });
+  }
+  if(window.createImageBitmap){
+    try{
+      return createImageBitmap(file, {imageOrientation:"from-image"})
+        .then(function(bm){ return {src:bm, w:bm.width, h:bm.height,
+          done:function(){ if(bm.close) bm.close(); }}; })
+        .catch(viaImage);
+    }catch(e){ return viaImage(); }
+  }
+  return viaImage();
+}
+function compressPhoto(file){
+  return loadBitmap(file).then(function(bm){
+    var steps=[[1280,.82],[1280,.68],[1024,.72],[1024,.58],[800,.6],[640,.55],[480,.5]];
+    var result=null;
+    for(var i=0;i<steps.length;i++){
+      var maxDim=steps[i][0], q=steps[i][1];
+      var scale=Math.min(1, maxDim/Math.max(bm.w, bm.h));
+      var w=Math.max(1, Math.round(bm.w*scale)), h=Math.max(1, Math.round(bm.h*scale));
+      var canvas=document.createElement("canvas");
+      canvas.width=w; canvas.height=h;
+      var ctx=canvas.getContext("2d");
+      ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,w,h);
+      ctx.drawImage(bm.src, 0, 0, w, h);
+      var dataUrl=canvas.toDataURL("image/jpeg", q);
+      result={dataUrl:dataUrl, w:w, h:h};
+      if(dataUrl.length<=MAX_PHOTO_DATAURL) break;
+    }
+    bm.done();
+    return result;
+  });
+}
+function openOverlay(id){
+  var rec=msgs[id]; if(!rec || rec.kind!=="photo" || !rec.img) return;
+  state.overlayId=id;
+  $("photoOverlayImg").src=rec.img;
+  $("photoOverlay").hidden=false;
+}
+function closeOverlay(){
+  state.overlayId=null;
+  $("photoOverlay").hidden=true;
+  $("photoOverlayImg").removeAttribute("src");
+}
+$("photoOverlay").addEventListener("click", closeOverlay);
+$("photoBtn").addEventListener("click", function(){ $("photoInput").click(); });
+$("photoInput").addEventListener("change", function(){
+  var file=$("photoInput").files && $("photoInput").files[0];
+  $("photoInput").value="";
+  if(!file) return;
+  $("photoBtn").disabled=true;
+  toast("照片壓縮中…");
+  compressPhoto(file).then(function(photo){
+    state.pendingPhoto=photo;
+    $("photoThumb").src=photo.dataUrl;
+    var kb=Math.round(photo.dataUrl.length*3/4/1024);
+    $("photoInfo").textContent="照片已壓縮（約 "+kb+" KB），按送出傳送，顯示後焚毀";
+    $("photoPreview").hidden=false;
+  }).catch(function(){
+    toast("這張照片讀不出來，請換一張試試");
+  }).then(function(){ $("photoBtn").disabled=false; });
+});
+$("photoRemove").addEventListener("click", function(){
+  state.pendingPhoto=null;
+  hidePhotoPreview();
+});
+
+/* ---------- UI events ---------- */
+function shakeCodeInput(){
+  var input=$("codeInput");
+  input.classList.remove("shake"); void input.offsetWidth;
+  input.classList.add("shake");
+}
+/* iPhone 常把代碼悄悄變樣：全形字元（＃ｓｋｙ５４３）、自動大寫、
+   多出空白。驗證前先正規化，房間與金鑰也用正規化後的值推導，
+   兩邊打法不同也進同一個房間；原本正確輸入的代碼不受影響。 */
+function normalizeCode(s){
+  return String(s||"")
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
+    .replace(/[\uff01-\uff5e]/g, function(c){
+      return String.fromCharCode(c.charCodeAt(0)-0xfee0);
+    })
+    .replace(/\s+/g, "")
+    .toLowerCase();
+}
+var joining=false, joinAttempt=0, pendingExplicit=false, pendingAuto=false,
+    lastAutoChecked="";
+function tryJoin(explicit){
+  if(!$("homeScreen").classList.contains("active")) return;
+  var raw=normalizeCode($("codeInput").value);
+  if(!raw){ if(explicit) shakeCodeInput(); return; }
+  /* 驗證進行中又收到檢查要求（打完代碼或按前往）：先記下來，
+     舊驗證結束後以最新輸入重新驗證，不可直接吞掉，
+     否則 iPhone 上驗證較慢時，正確代碼會永遠沒反應 */
+  if(joining){
+    if(explicit) pendingExplicit=true; else pendingAuto=true;
+    return;
+  }
+  if(!explicit) lastAutoChecked=raw;
+  /* 不檢查 crypto.subtle：直接開檔案、App 內建瀏覽器常沒有它，
+     驗證與加密都有純 JS 備援，照樣能進。 */
+  joining=true;
+  var attempt=++joinAttempt;
+  var input=$("codeInput");
+  input.classList.add("checking");
+  input.setAttribute("aria-busy","true");
+  if(explicit) toast("驗證中…");
+  var slowTimer=setTimeout(function(){
+    if(attempt===joinAttempt && joining) toast("驗證較久，請稍候…");
+  }, 6000);
+  var giveUpTimer=setTimeout(function(){
+    if(attempt!==joinAttempt || !joining) return;
+    joining=false; pendingExplicit=false; pendingAuto=false;
+    input.classList.remove("checking");
+    input.removeAttribute("aria-busy");
+    toast("驗證逾時，請再按一次前往");
+  }, 25000);
+  function settle(){
+    clearTimeout(slowTimer); clearTimeout(giveUpTimer);
+    joining=false;
+    input.classList.remove("checking");
+    input.removeAttribute("aria-busy");
+  }
+  /* 包一層 Promise：驗證若同步出錯也要進 catch 把 joining 解除，
+     否則之後輸入什麼都會被擋下、永遠進不去 */
+  Promise.resolve().then(function(){ return verifyCode(raw); }).then(function(ok){
+    if(attempt!==joinAttempt) return;
+    var stillSame=normalizeCode(input.value)===raw;
+    var wantFeedback=explicit || pendingExplicit;
+    pendingExplicit=false; pendingAuto=false;
+    settle();
+    if(ok && stillSame){ enterRoom(raw); return; }
+    if(!stillSame){
+      /* 輸入已變更：立刻以最新輸入重新驗證，不受自動檢查去重影響 */
+      lastAutoChecked="";
+      tryJoin(wantFeedback);
+      return;
+    }
+    if(wantFeedback){
+      shakeCodeInput();
+      toast("代碼錯誤");
+      input.setAttribute("placeholder", "代碼錯誤");
+      input.select();
+    }
+    /* 自動檢查失敗不提示：可能還在輸入中 */
+  }).catch(function(){
+    if(attempt!==joinAttempt) return;
+    pendingExplicit=false; pendingAuto=false;
+    settle();
+    shakeCodeInput();
+    toast("驗證失敗，請再試一次");
+  });
+}
+/* 輸入完停頓一下就自動驗證，不必找送出鍵；正確直接進，錯誤不打擾 */
+var autoCheckTimer=null;
+function scheduleAutoCheck(){
+  clearTimeout(autoCheckTimer);
+  autoCheckTimer=setTimeout(function(){
+    if(!$("homeScreen").classList.contains("active")) return;
+    var raw=normalizeCode($("codeInput").value);
+    if(raw.length<3 || raw===lastAutoChecked) return;
+    /* lastAutoChecked 只在 tryJoin 真正開始驗證時才記錄；
+       驗證進行中被擋下的要求會排隊，結束後以最新輸入重驗 */
+    tryJoin(false);
+  }, 700);
+}
+$("codeInput").addEventListener("input", function(){
+  lastAutoChecked="";
+  $("codeInput").removeAttribute("placeholder");
+  scheduleAutoCheck();
+});
+$("codeInput").addEventListener("keydown", function(e){
+  if(e.key==="Enter" || e.keyCode===13){ e.preventDefault(); tryJoin(true); }
+});
+$("codeForm").addEventListener("submit", function(e){
+  e.preventDefault(); tryJoin(true);
+});
+$("leaveBtn").addEventListener("click", function(){ leaveRoom(false); });
+$("clearBtn").addEventListener("click", function(){
+  if(!Object.keys(msgs).length){ toast("目前沒有留言"); return; }
+  if(!state.clearArmed){
+    state.clearArmed=true;
+    $("clearBtn").textContent="再按一次確認清除";
+    $("clearBtn").classList.add("armed");
+    clearTimeout(state.clearArmTimer);
+    state.clearArmTimer=setTimeout(resetClearBtn, 4000);
+    toast("清除後，兩邊所有未讀留言和照片都會消失");
+    return;
+  }
+  resetClearBtn();
+  var before=Date.now();
+  var n=clearAllLocal(before, null);
+  sendLive({t:"clearall", before:before});
+  ashLine("已清除所有留言");
+  toast("已清除 "+n+" 則留言");
+});
+function resetClearBtn(){
+  state.clearArmed=false;
+  clearTimeout(state.clearArmTimer);
+  $("clearBtn").textContent="清除所有留言";
+  $("clearBtn").classList.remove("armed");
+}
+Array.prototype.forEach.call(document.querySelectorAll(".ttl-chip"), function(chip){
+  chip.addEventListener("click", function(){
+    document.querySelectorAll(".ttl-chip").forEach(function(c){c.classList.remove("sel")});
+    chip.classList.add("sel");
+    state.ttl=parseInt(chip.getAttribute("data-ttl"),10);
+  });
+});
+var composer=$("composerInput");
+function autoGrow(){ composer.style.height="auto";
+  composer.style.height=Math.min(120, composer.scrollHeight)+"px"; }
+composer.addEventListener("input", function(){
+  autoGrow();
+  var now=Date.now();
+  if(state.peerOnline && now-state.lastTypingSent>2500){
+    state.lastTypingSent=now; sendLive({t:"typing"});
+  }
+});
+composer.addEventListener("keydown", function(e){
+  if(e.key==="Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); doSend(); }
+});
+$("sendBtn").addEventListener("click", doSend);
+
+document.addEventListener("visibilitychange", function(){
+  if(!$("chatScreen").classList.contains("active")) return;
+  var now=Date.now();
+  if(document.hidden){
+    document.body.classList.add("blurred");
+    if(now-state.lastAwaySent>4000){ state.lastAwaySent=now; sendLive({t:"away"}); }
+  }else{
+    document.body.classList.remove("blurred");
+    forceReconnect();
+    sendLive({t:"back"});
+    if(anyConnected()) sendLive({t:"ping"});
+    /* 背景時收到、尚未顯示的訊息，回到畫面直接顯示並開始倒數 */
+    Object.keys(msgs).forEach(function(id){
+      if(!msgs[id].mine && msgs[id].state==="sealed") reveal(id);
+    });
+  }
+});
+window.addEventListener("online", function(){
+  if($("chatScreen").classList.contains("active")) forceReconnect();
+});
+window.addEventListener("beforeunload", function(){
+  if(state.key && anyConnected()) sendLive({t:"bye"});
+});
+
+})();
+</script>
+</body>
+</html>
